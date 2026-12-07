@@ -17,5 +17,20 @@ func NewDiscountCalculator() DiscountCalculator {
 }
 
 func (c *discountCalculator) Calculate(currentPrice int64, discount model.Discount) (model.DiscountCalculation, error) {
-	return nil, errors.New("discount calculator is not implemented")
+	var discountAmount int64
+
+	switch discount.Type() {
+	case "PERCENT":
+		discountAmount = currentPrice * discount.Value() / 100
+	case "FIXED":
+		discountAmount = discount.Value()
+	default:
+		return nil, errors.New("unsupported discount type")
+	}
+
+	if discountAmount > currentPrice {
+		discountAmount = currentPrice
+	}
+
+	return model.NewDiscountCalculation(currentPrice, discountAmount), nil
 }
