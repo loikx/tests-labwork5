@@ -3,6 +3,7 @@ package service_test
 import (
 	"testing"
 
+	"github.com/loikx/tests-labwork5/internal/domain/model"
 	"github.com/loikx/tests-labwork5/internal/domain/service"
 )
 
@@ -96,18 +97,31 @@ func TestDiscountCalculator_Percent(t *testing.T) {
 }
 
 func TestDiscountCalculator_RejectsNilDiscount(t *testing.T) {
-	calculator := service.NewDiscountCalculator()
-	defer func() {
-		if value := recover(); value != nil {
-			t.Fatalf("Calculate() panicked for a nil discount: %v; want an error", value)
-		}
-	}()
-
-	result, err := calculator.Calculate(10_000, nil)
-	if err == nil {
-		t.Fatal("Calculate() accepted a nil discount, want an error")
+	var nilDiscount *calculatorDiscountFixture
+	tests := []struct {
+		name     string
+		discount model.Discount
+	}{
+		{name: "nil_interface", discount: nil},
+		{name: "typed_nil_pointer", discount: nilDiscount},
 	}
-	if result != nil {
-		t.Error("Calculate() returned a calculation for a nil discount, want nil")
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			calculator := service.NewDiscountCalculator()
+			defer func() {
+				if value := recover(); value != nil {
+					t.Fatalf("Calculate() panicked for a nil discount: %v; want an error", value)
+				}
+			}()
+
+			result, err := calculator.Calculate(10_000, tt.discount)
+			if err == nil {
+				t.Fatal("Calculate() accepted a nil discount, want an error")
+			}
+			if result != nil {
+				t.Error("Calculate() returned a calculation for a nil discount, want nil")
+			}
+		})
 	}
 }

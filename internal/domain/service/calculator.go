@@ -36,7 +36,6 @@ func (c *discountCalculator) Calculate(currentPrice int64, discount model.Discou
 		if value >= 100 {
 			discountAmount = currentPrice
 		} else {
-			// Считаем целую часть и остаток отдельно, чтобы избежать переполнения.
 			discountAmount = (currentPrice/100)*value + (currentPrice%100)*value/100
 		}
 	case "FIXED":
