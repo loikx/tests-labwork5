@@ -13,6 +13,7 @@ func TestDiscountCalculator_Fixed(t *testing.T) {
 		fixedAmount    int64
 		wantDiscount   int64
 		wantFinalPrice int64
+		wantError      bool
 	}{
 		{
 			name:           "subtracts_fixed_amount_from_current_price",
@@ -42,6 +43,18 @@ func TestDiscountCalculator_Fixed(t *testing.T) {
 			wantDiscount:   0,
 			wantFinalPrice: 0,
 		},
+		{
+			name:         "negative_price_with_fixed_discount",
+			currentPrice: -100,
+			fixedAmount:  1_000,
+			wantError:    true,
+		},
+		{
+			name:         "negative_fixed_amount",
+			currentPrice: 10_000,
+			fixedAmount:  -1_000,
+			wantError:    true,
+		},
 	}
 
 	for _, tt := range tests {
@@ -50,6 +63,15 @@ func TestDiscountCalculator_Fixed(t *testing.T) {
 			discount := calculatorDiscountFixture{kind: "FIXED", value: tt.fixedAmount}
 
 			result, err := calculator.Calculate(tt.currentPrice, discount)
+			if tt.wantError {
+				if err == nil {
+					t.Fatal("Calculate() accepted negative input, want an error")
+				}
+				if result != nil {
+					t.Error("Calculate() returned a calculation for negative input, want nil")
+				}
+				return
+			}
 			if err != nil {
 				t.Fatalf("Calculate() returned an unexpected error: %v", err)
 			}
