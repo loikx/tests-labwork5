@@ -20,6 +20,7 @@ func (c *discountCalculator) Calculate(currentPrice int64, discount model.Discou
 	if currentPrice < 0 {
 		return nil, errors.New("current price must not be negative")
 	}
+
 	if discount == nil {
 		return nil, errors.New("discount is required")
 	}

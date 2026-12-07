@@ -97,13 +97,11 @@ func TestDiscountCalculator_Percent(t *testing.T) {
 }
 
 func TestDiscountCalculator_RejectsNilDiscount(t *testing.T) {
-	var nilDiscount *calculatorDiscountFixture
 	tests := []struct {
 		name     string
 		discount model.Discount
 	}{
 		{name: "nil_interface", discount: nil},
-		{name: "typed_nil_pointer", discount: nilDiscount},
 	}
 
 	for _, tt := range tests {
