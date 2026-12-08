@@ -84,32 +84,38 @@ func TestApplyAPI(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			for _, step := range tt.steps {
-				var calls atomic.Int32
-				pricingService := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-					calls.Add(1)
-					if step.pricingStatus == 0 {
-						t.Error("unexpected request to Pricing Service")
-						w.WriteHeader(http.StatusInternalServerError)
-						return
-					}
-					w.Header().Set("Content-Type", "application/json")
-					w.WriteHeader(step.pricingStatus)
-					io.WriteString(w, step.pricingBody)
-				}))
-				t.Cleanup(pricingService.Close)
-				client := pricing.NewClient(pricingService.URL, pricingService.Client())
-				handler := httpapi.NewHandler(usecase.NewApplyPromoCode(store, store, client, fixedClock{now}))
+			var pricingSteps []step
+			for _, current := range tt.steps {
+				if current.pricingStatus != 0 {
+					pricingSteps = append(pricingSteps, current)
+				}
+			}
+			var calls atomic.Int32
+			pricingService := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				index := int(calls.Add(1)) - 1
+				if index >= len(pricingSteps) {
+					t.Error("unexpected request to Pricing Service")
+					w.WriteHeader(http.StatusInternalServerError)
+					return
+				}
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(pricingSteps[index].pricingStatus)
+				io.WriteString(w, pricingSteps[index].pricingBody)
+			}))
+			defer pricingService.Close()
+			client := pricing.NewClient(pricingService.URL, pricingService.Client())
+			handler := httpapi.NewHandler(usecase.NewApplyPromoCode(store, store, client, fixedClock{now}))
 
+			var wantCalls int32
+			for _, step := range tt.steps {
 				response := httptest.NewRecorder()
 				req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/apply", strings.NewReader(step.body))
 				req.Header.Set("Content-Type", "application/json")
 				handler.ServeHTTP(response, req)
 
 				checkApplyResponse(t, response, step.wantStatus, step.wantBody)
-				wantCalls := int32(0)
 				if step.pricingStatus != 0 {
-					wantCalls = 1
+					wantCalls++
 				}
 				if got := calls.Load(); got != wantCalls {
 					t.Errorf("Pricing Service calls = %d, want %d", got, wantCalls)

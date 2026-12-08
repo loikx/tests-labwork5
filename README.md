@@ -74,3 +74,27 @@ TDD-коммиты:
 
 - Red — [`faed8d4`](https://github.com/loikx/tests-labwork5/commit/faed8d41643f8180541fdea3817580d75877721f), добавлены падающие системные сценарии.
 - Green — [`8893124`](https://github.com/loikx/tests-labwork5/commit/8893124e3f29389733df838df886fe6a0c9eb523), реализовано применение промокода с сохранением в файл.
+
+## Губанов — API и контрактные тесты
+
+- API-тесты отправляют запросы в обработчик `POST /apply` и проверяют HTTP-статусы, JSON и число записанных применений. Покрыты успешное применение, ошибки запроса, неизвестный промокод, конфликт скидок, повторное применение и повтор запроса после сбоя Pricing Service.
+- Контрактные тесты поднимают локальную заглушку Pricing Service и проверяют метод, путь, экранирование идентификатора заказа, разбор ответа, отмену запроса и обработку ошибок.
+
+Клиент запрашивает `GET /orders/{order_id}/pricing` без тела запроса. При `200 OK` Pricing Service возвращает один JSON-объект:
+
+```json
+{"order_id":"o1","current_price":2000,"has_applied_discount":false}
+```
+
+Все три поля обязательны. `order_id` совпадает с запрошенным идентификатором, `current_price` содержит неотрицательное целое число, `has_applied_discount` содержит логическое значение. Дополнительные поля допустимы. Ошибка соединения, другой HTTP-статус или некорректный ответ Pricing Service приводят к `503` с причиной `pricing_unavailable` в `POST /apply`. Применение промокода при этом не записывается.
+
+Запуск новых тестов:
+
+```bash
+go test -count=1 -v ./internal/infrastructure/pricing ./internal/transport/httpapi
+```
+
+TDD-коммиты:
+
+- Red — [`08523de`](https://github.com/loikx/tests-labwork5/commit/08523de5df1787a59d084c9e1cfc4379d42bcfb0), тесты зафиксировали ожидаемое поведение HTTP-клиента и `POST /apply` при работе с Pricing Service.
+- Green — [`80899cd`](https://github.com/loikx/tests-labwork5/commit/80899cd49e0e6dc2a436d0d4e62330ff36c33c79), реализован HTTP-клиент Pricing Service.

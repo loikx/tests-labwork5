@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 
 	"github.com/loikx/tests-labwork5/internal/application/port"
@@ -43,13 +44,9 @@ func TestGetOrderPricingContract(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			requests := make(chan struct{}, 2)
+			var requests atomic.Int32
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				select {
-				case requests <- struct{}{}:
-				default:
-					t.Error("unexpected extra request to Pricing Service")
-				}
+				requests.Add(1)
 				if r.Method != http.MethodGet || r.URL.RequestURI() != "/orders/order%2F42%20%23/pricing" {
 					t.Errorf("Pricing Service request = %s %s", r.Method, r.URL.RequestURI())
 				}
@@ -64,8 +61,8 @@ func TestGetOrderPricingContract(t *testing.T) {
 
 			var client port.PricingService = pricing.NewClient(server.URL+"/", server.Client())
 			order, err := client.GetOrderPricing(t.Context(), orderID)
-			if len(requests) != 1 {
-				t.Errorf("Pricing Service requests = %d, want 1", len(requests))
+			if got := requests.Load(); got != 1 {
+				t.Errorf("Pricing Service requests = %d, want 1", got)
 			}
 			if tt.wantError {
 				if err == nil || order != nil {
@@ -81,6 +78,22 @@ func TestGetOrderPricingContract(t *testing.T) {
 					order.ID(), order.CurrentPrice(), order.HasAppliedDiscount(), orderID, tt.price, tt.discounted)
 			}
 		})
+	}
+}
+
+func TestGetOrderPricingEscapesDotSegments(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /orders/{id}/pricing", func(w http.ResponseWriter, r *http.Request) {
+		if got := r.PathValue("id"); got != ".." {
+			t.Errorf("order ID = %q, want %q", got, "..")
+		}
+		io.WriteString(w, `{"order_id":"..","current_price":100,"has_applied_discount":false}`)
+	})
+	server := httptest.NewServer(mux)
+	defer server.Close()
+
+	if _, err := pricing.NewClient(server.URL, server.Client()).GetOrderPricing(t.Context(), ".."); err != nil {
+		t.Fatal(err)
 	}
 }
 
