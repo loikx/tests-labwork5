@@ -16,8 +16,7 @@ import (
 
 func TestApplyPromoCode_RecordsSuccessfulApplication(t *testing.T) {
 	deps := &applyDependencies{}
-	apply := usecase.NewApplyPromoCode(deps, deps, deps, deps,
-		service.NewApplicationRules(), service.NewDiscountCalculator())
+	apply := deps.newUseCase()
 
 	result, err := apply.Apply(context.Background(), "TEST", "user-1", "order-1")
 	if err != nil {
@@ -97,8 +96,7 @@ func TestApplyPromoCode_RejectionAndFailureDoNotRecordUsage(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			deps := tt.deps
-			apply := usecase.NewApplyPromoCode(&deps, &deps, &deps, &deps,
-				service.NewApplicationRules(), service.NewDiscountCalculator())
+			apply := deps.newUseCase()
 			result, err := apply.Apply(context.Background(), "TEST", "user-1", "order-1")
 			if err == nil || result != nil {
 				t.Fatalf("Apply() = (%v, %v), want a nil result and an error", result, err)
@@ -124,8 +122,7 @@ func TestApplyPromoCode_RejectionAndFailureDoNotRecordUsage(t *testing.T) {
 
 func TestApplyPromoCode_PricingFailureCanBeRetried(t *testing.T) {
 	deps := &applyDependencies{pricingErr: port.ErrPricingUnavailable}
-	apply := usecase.NewApplyPromoCode(deps, deps, deps, deps,
-		service.NewApplicationRules(), service.NewDiscountCalculator())
+	apply := deps.newUseCase()
 
 	_, err := apply.Apply(context.Background(), "TEST", "user-1", "order-1")
 	if !errors.Is(err, port.ErrPricingUnavailable) || deps.records != 0 {
@@ -150,6 +147,11 @@ type applyDependencies struct {
 	discountValue int64
 	calls         []string
 	records       int64
+}
+
+func (d *applyDependencies) newUseCase() usecase.ApplyPromoCode {
+	return usecase.NewApplyPromoCode(d, d, d, d,
+		service.NewApplicationRules(), service.NewDiscountCalculator())
 }
 
 func (d *applyDependencies) Now() time.Time {
