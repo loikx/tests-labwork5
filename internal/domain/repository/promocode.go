@@ -10,5 +10,6 @@ import (
 var ErrPromoCodeNotFound = errors.New("promo code not found")
 
 type PromoCodeRepository interface {
+	// FindByCode returns ErrPromoCodeNotFound when the code does not exist.
 	FindByCode(ctx context.Context, code string) (model.PromoCode, error)
 }
